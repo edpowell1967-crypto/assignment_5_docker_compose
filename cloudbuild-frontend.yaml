@@ -4,7 +4,7 @@ steps:
       [
         'build',
         '--build-arg',
-        'VITE_API_URL=BACKEND_URL_HERE',
+        'VITE_API_URL=https://recipe-backend-161135632691.us-central1.run.app',
         '-t',
         'gcr.io/$PROJECT_ID/recipe-frontend',
         './frontend'
