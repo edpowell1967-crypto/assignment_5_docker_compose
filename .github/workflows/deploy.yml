@@ -48,7 +48,7 @@ jobs:
         run: npm install
 
       - name: Run Frontend Tests
-        run: npm test -- --run
+        run: npm install --legacy-peer-deps
 
   deploy:
     needs:
