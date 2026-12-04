@@ -29,26 +29,26 @@ jobs:
         run: npm test
 
   test-frontend:
-  runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
 
-  defaults:
-    run:
-      working-directory: frontend
+    defaults:
+      run:
+        working-directory: frontend
 
-  steps:
-    - name: Checkout Code
-      uses: actions/checkout@v4
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-    - name: Setup Node
-      uses: actions/setup-node@v4
-      with:
-        node-version: 20
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-    - name: Install Frontend Dependencies
-      run: npm install --legacy-peer-deps
+      - name: Install Frontend Dependencies
+        run: npm install --legacy-peer-deps
 
-    - name: Run Frontend Tests
-      run: npm test -- --run
+      - name: Run Frontend Tests
+        run: npm test -- --run
 
   deploy:
     needs:
