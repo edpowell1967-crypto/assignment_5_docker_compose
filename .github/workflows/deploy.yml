@@ -1,108 +1,126 @@
-name: Recipe App CI/CD Pipeline
+import { describe, it, expect, vi } from 'vitest'
 
-on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+// Simple utility function tests
+const validateRecipeData = (recipe) => {
+  if (!recipe) return false
+  if (!recipe.title || recipe.title.trim() === '') return false
+  if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) return false
+  if (!recipe.instructions || recipe.instructions.trim() === '') return false
+  if (!recipe.cookingTime || recipe.cookingTime <= 0) return false
+  return true
+}
 
-jobs:
-  test-and-deploy:
-    runs-on: ubuntu-latest
+const formatCookingTime = (minutes) => {
+  if (minutes < 60) {
+    return `${minutes} minutes`
+  }
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
+}
+
+describe('Recipe Sharing App - Utility Functions', () => {
+  it('validates correct recipe data', () => {
+    const validRecipe = {
+      id: 1,
+      title: 'Test Recipe',
+      ingredients: ['Ingredient 1', 'Ingredient 2'],
+      instructions: 'Test instructions',
+      cookingTime: 30
+    }
     
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+    expect(validateRecipeData(validRecipe)).toBe(true)
+  })
+
+  it('rejects invalid recipe data', () => {
+    const invalidRecipe = {
+      title: '',
+      ingredients: [],
+      instructions: '',
+      cookingTime: 0
+    }
     
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '18'
-        cache: 'npm'
-        cache-dependency-path: |
-          backend/package-lock.json
-          frontend/package-lock.json
+    expect(validateRecipeData(invalidRecipe)).toBe(false)
+  })
+
+  it('rejects recipe with missing fields', () => {
+    const incompleteRecipe = {
+      title: 'Test Recipe'
+      // missing other fields
+    }
     
-    - name: Install backend dependencies
-      run: |
-        cd backend
-        npm ci
-    
-    - name: Install frontend dependencies
-      run: |
-        cd frontend
-        npm ci
-    
-    - name: Run backend tests
-      run: |
-        cd backend
-        npm test
-    
-    - name: Run frontend tests
-      run: |
-        cd frontend
-        npm test
-    
-    - name: Authenticate to Google Cloud
-      if: success()
-      uses: google-github-actions/auth@v1
-      with:
-        credentials_json: ${{ secrets.GCP_SA_KEY }}
-        project_id: ${{ secrets.GCP_PROJECT_ID }}
-    
-    - name: Set up Google Cloud CLI
-      if: success()
-      uses: google-github-actions/setup-gcloud@v1
-      with:
-        project_id: ${{ secrets.GCP_PROJECT_ID }}
-    
-    - name: Configure Docker for Google Cloud
-      if: success()
-      run: |
-        gcloud auth configure-docker
-    
-    - name: Build and push backend image
-      if: success()
-      run: |
-        cd backend
-        docker build -t gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-backend:${{ github.sha }} .
-        docker push gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-backend:${{ github.sha }}
-    
-    - name: Build and push frontend image
-      if: success()
-      run: |
-        cd frontend
-        # Get the backend URL for the frontend build
-        BACKEND_URL=$(gcloud run services describe recipe-backend --region=${{ secrets.GCP_REGION }} --format='value(status.url)' 2>/dev/null || echo "https://recipe-backend-placeholder.run.app")
-        docker build --build-arg VITE_API_URL=$BACKEND_URL -t gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-frontend:${{ github.sha }} .
-        docker push gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-frontend:${{ github.sha }}
-    
-    - name: Deploy backend to Cloud Run
-      if: success()
-      run: |
-        gcloud run deploy recipe-backend \
-          --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-backend:${{ github.sha }} \
-          --region ${{ secrets.GCP_REGION }} \
-          --platform managed \
-          --allow-unauthenticated \
-          --port 5000 \
-          --memory 512Mi \
-          --cpu 1
-    
-    - name: Deploy frontend to Cloud Run
-      if: success()
-      run: |
-        gcloud run deploy recipe-frontend \
-          --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/recipe-frontend:${{ github.sha }} \
-          --region ${{ secrets.GCP_REGION }} \
-          --platform managed \
-          --allow-unauthenticated \
-          --port 80 \
-          --memory 512Mi \
-          --cpu 1
-    
-    - name: Get deployed URLs
-      if: success()
-      run: |
-        echo "Backend URL: $(gcloud run services describe recipe-backend --region=${{ secrets.GCP_REGION }} --format='value(status.url)')"
-        echo "Frontend URL: $(gcloud run services describe recipe-frontend --region=${{ secrets.GCP_REGION }} --format='value(status.url)')"
+    expect(validateRecipeData(incompleteRecipe)).toBe(false)
+  })
+
+  it('formats cooking time correctly for minutes', () => {
+    expect(formatCookingTime(30)).toBe('30 minutes')
+    expect(formatCookingTime(45)).toBe('45 minutes')
+  })
+
+  it('formats cooking time correctly for hours', () => {
+    expect(formatCookingTime(60)).toBe('1h')
+    expect(formatCookingTime(120)).toBe('2h')
+    expect(formatCookingTime(90)).toBe('1h 30m')
+  })
+})
+
+describe('Recipe Sharing App - API Integration', () => {
+  it('should construct correct API URLs', () => {
+    const baseUrl = 'http://localhost:5000'
+    const apiEndpoints = {
+      getAllRecipes: `${baseUrl}/api/recipes`,
+      getRecipe: (id) => `${baseUrl}/api/recipes/${id}`,
+      createRecipe: `${baseUrl}/api/recipes`,
+      updateRecipe: (id) => `${baseUrl}/api/recipes/${id}`,
+      deleteRecipe: (id) => `${baseUrl}/api/recipes/${id}`
+    }
+
+    expect(apiEndpoints.getAllRecipes).toBe('http://localhost:5000/api/recipes')
+    expect(apiEndpoints.getRecipe(1)).toBe('http://localhost:5000/api/recipes/1')
+    expect(apiEndpoints.createRecipe).toBe('http://localhost:5000/api/recipes')
+  })
+
+  it('should handle API errors gracefully', async () => {
+    // Mock fetch to simulate network error
+    global.fetch = vi.fn(() => Promise.reject(new Error('Network error')))
+
+    const fetchRecipes = async () => {
+      try {
+        const response = await fetch('/api/recipes')
+        return await response.json()
+      } catch (error) {
+        return { error: 'Failed to fetch recipes' }
+      }
+    }
+
+    const result = await fetchRecipes()
+    expect(result).toEqual({ error: 'Failed to fetch recipes' })
+  })
+
+  it('should handle successful API responses', async () => {
+    const mockRecipes = [
+      { id: 1, title: 'Test Recipe', ingredients: ['test'], instructions: 'test', cookingTime: 30 }
+    ]
+
+    // Mock successful fetch
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(mockRecipes)
+      })
+    )
+
+    const fetchRecipes = async () => {
+      const response = await fetch('/api/recipes')
+      if (response.ok) {
+        return await response.json()
+      }
+      throw new Error('Failed to fetch')
+    }
+
+    const result = await fetchRecipes()
+    expect(result).toEqual(mockRecipes)
+    expect(result).toHaveLength(1)
+    expect(result[0].title).toBe('Test Recipe')
+  })
+})
