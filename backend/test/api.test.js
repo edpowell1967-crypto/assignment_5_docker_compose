@@ -1,5 +1,15 @@
 const request = require('supertest');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sqlite3 = require('sqlite3');
+
+const databaseDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'recipe-api-'));
+const databasePath = path.join(databaseDirectory, 'recipes.db');
+process.env.DATABASE_PATH = databasePath;
+
 const app = require('../server');
+const db = require('../database');
 
 describe('Recipe API Tests', () => {
   let server;
@@ -9,8 +19,14 @@ describe('Recipe API Tests', () => {
     server = app.listen(5001);
   });
 
-  afterAll(() => {
-    server.close();
+  afterAll(async () => {
+    await new Promise((resolve, reject) => {
+      server.close(error => error ? reject(error) : resolve());
+    });
+    await new Promise((resolve, reject) => {
+      db.close(error => error ? reject(error) : resolve());
+    });
+    fs.rmSync(databaseDirectory, { recursive: true, force: true });
   });
 
   describe('GET /api/recipes', () => {
@@ -56,6 +72,37 @@ describe('Recipe API Tests', () => {
       expect(response.body.ingredients).toBe(newRecipe.ingredients);
       expect(response.body.instructions).toBe(newRecipe.instructions);
       expect(response.body.cookTime).toBe(newRecipe.cookTime);
+    });
+
+    test('should persist created recipes in SQLite', async () => {
+      const response = await request(app)
+        .post('/api/recipes')
+        .send({
+          name: 'Persistent Recipe',
+          ingredients: 'Ingredient',
+          instructions: 'Instructions',
+          cookTime: '10 minutes'
+        })
+        .expect(201);
+
+      const persistedRecipe = await new Promise((resolve, reject) => {
+        const persistedDb = new sqlite3.Database(databasePath);
+        persistedDb.get(
+          'SELECT name FROM recipes WHERE id = ?',
+          [response.body.id],
+          (error, row) => {
+            persistedDb.close(closeError => {
+              if (error || closeError) {
+                reject(error || closeError);
+                return;
+              }
+              resolve(row);
+            });
+          }
+        );
+      });
+
+      expect(persistedRecipe.name).toBe('Persistent Recipe');
     });
 
     test('should return 400 for invalid recipe data', async () => {

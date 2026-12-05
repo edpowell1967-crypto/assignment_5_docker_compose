@@ -26,7 +26,7 @@ cd backend
 npm install
 npm start
 ```
-Backend will run on `http://localhost:8080`. You can preview all recipes at `http://localhost:8080/api/recipes`.
+Backend will run on `http://localhost:5000`. You can preview all recipes at `http://localhost:5000/api/recipes`.
 
 2. **Start the Frontend (in a new terminal)**:
 ```bash
@@ -40,8 +40,10 @@ Frontend will run on `http://localhost:3000` (or the next available port).
     - Visit the URL shown in your terminal (Usually `http://localhost:3000`)
     - You should see sample recipes loaded
     - Try adding a new recipe using the form
-    - Refresh the page to verify data persistence
-    - You can also see that it has been added in the backed by visiting or refreshing `http://localhost:8080/api/recipes`
+    - Refresh the page to verify the recipe is still listed
+    - You can also see recipes by visiting or refreshing `http://localhost:5000/api/recipes`
+
+Recipes are stored in SQLite. When using Docker Compose, the database is persisted in the `recipe-data` volume.
 
 ## API Endpoints
 - `GET /api/recipes` - Get all recipes
