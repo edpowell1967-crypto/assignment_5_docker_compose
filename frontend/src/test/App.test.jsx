@@ -28,7 +28,7 @@ describe('Recipe Sharing App - Utility Functions', () => {
       instructions: 'Test instructions',
       cookingTime: 30
     }
-    
+
     expect(validateRecipeData(validRecipe)).toBe(true)
   })
 
@@ -39,7 +39,7 @@ describe('Recipe Sharing App - Utility Functions', () => {
       instructions: '',
       cookingTime: 0
     }
-    
+
     expect(validateRecipeData(invalidRecipe)).toBe(false)
   })
 
@@ -48,7 +48,7 @@ describe('Recipe Sharing App - Utility Functions', () => {
       title: 'Test Recipe'
       // missing other fields
     }
-    
+
     expect(validateRecipeData(incompleteRecipe)).toBe(false)
   })
 
@@ -122,5 +122,9 @@ describe('Recipe Sharing App - API Integration', () => {
     expect(result).toEqual(mockRecipes)
     expect(result).toHaveLength(1)
     expect(result[0].title).toBe('Test Recipe')
+  })
+
+  it('intentionally fails to verify the test runner', () => {
+    expect(true).toBe(false)
   })
 })
